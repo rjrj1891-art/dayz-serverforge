@@ -81,3 +81,15 @@ def api(action):
         return error('Not found',404)
     except urllib.error.HTTPError as e: return error(f'Nitrado returned HTTP {e.code}. Check token and permissions.',502)
     except Exception: return error('Nitrado unavailable or unexpected response.',502)
+
+import adm_sync
+adm_sync.start()
+@app.get('/api/adm-status')
+def adm_status():
+    if request.authorization.username!='owner': return error('Owner access required.',403)
+    return jsonify(adm_sync.snapshot())
+
+import management
+management.install(app, ORIGIN)
+@app.get('/management.js')
+def management_js(): return send_file(Path(__file__).with_name('management.js'),mimetype='application/javascript')
