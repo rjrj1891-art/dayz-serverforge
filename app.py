@@ -21,10 +21,11 @@ def private_access():
     if request.path=='/health': return None
     auth=request.authorization
     if auth and auth.type=='basic':
+        auth.username=(auth.username or '').lower()
         expected=PRIVATE_KEYS.get(auth.username,'')
         if len(expected)>=32 and secrets.compare_digest(expected.encode(),(auth.password or '').encode()):
             return None
-    return 'Private ServerForge: authorized developers only.',401,{'WWW-Authenticate':'Basic realm="ServerForge Private", charset="UTF-8"'}
+    return 'Private ServerForge: authorized developers only.',401,{'WWW-Authenticate':'Basic realm="ServerForge Private v2", charset="UTF-8"'}
 @app.after_request
 def headers(r):
     r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}); return r
