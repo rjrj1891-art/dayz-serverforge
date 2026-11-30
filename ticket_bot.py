@@ -185,13 +185,13 @@ async def welcome_panel(i: discord.Interaction):
     if not i.guild or not i.user.guild_permissions.administrator:
         return await i.response.send_message('Administrator only.', ephemeral=True)
     await i.response.defer(ephemeral=True)
-    intro = discord.Embed(title='⚒️ DAYZ SERVERFORGE', description='**BUILD • MANAGE • SURVIVE**\n\n⚡ **WELCOME, SURVIVOR!**\nWelcome to the home of DayZ server owners, developers and survivors.', color=0xA855F7)
-    tools = discord.Embed(title='🛠️ SERVERFORGE TOOLS', description='💀 Killfeed\n🛒 Shop System\n⏰ Scheduler\n🗺️ Zone Management\n⚔️ Loadout Generator\n📂 XML Tools\n🪧 Signboard Generator\n📱 QR Code Generator\n🎫 Ticket Bot', color=0x8EDAFF)
-    start = discord.Embed(title='🚀 BEGIN YOUR JOURNEY', description='📜 Read the server rules\n🌐 Explore our website\n🎫 Open a support ticket\n💬 Join the community\n\n**Built for server owners, by a server owner.**', color=0xB5FF36)
-    start.set_footer(text='Powered by DayZ ServerForge')
-    view = discord.ui.View()
+    from pathlib import Path
+    banner = Path(__file__).resolve().with_name('welcome_banner.jpg')
+    if not banner.is_file():
+        return await i.followup.send('Welcome banner missing. Upload welcome_banner.jpg beside ticket_bot.py.', ephemeral=True)
+    view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(label='Visit ServerForge', emoji='🌐', url='https://dayz-serverforge.onrender.com'))
-    await i.channel.send(embeds=[intro, tools, start], view=view)
+    await i.channel.send(file=discord.File(str(banner), filename='welcome_banner.jpg'), view=view)
     await i.followup.send('Welcome panel posted.', ephemeral=True)
 
 @bot.event
