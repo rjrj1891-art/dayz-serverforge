@@ -18,7 +18,7 @@ def error(msg,status): return jsonify(error=msg),status
 PRIVATE_KEYS={name:os.environ.get(var,'') for name,var in [('owner','OWNER_KEY'),('dev1','DEV1_KEY'),('dev2','DEV2_KEY')]}
 @app.before_request
 def private_access():
-    if request.path=='/health': return None
+    if request.path=='/health' or request.path=='/tickets' or request.path.startswith('/tickets/'): return None
     auth=request.authorization
     if auth and auth.type=='basic':
         auth.username=(auth.username or '').lower()
@@ -94,3 +94,9 @@ import management
 management.install(app, ORIGIN)
 @app.get('/management.js')
 def management_js(): return send_file(Path(__file__).with_name('management.js'),mimetype='application/javascript')
+
+import ticket_web
+ticket_web.install(app, ORIGIN)
+if os.getenv("DISCORD_BOT_TOKEN"):
+    import ticket_bot
+    threading.Thread(target=ticket_bot.run, daemon=True).start()
