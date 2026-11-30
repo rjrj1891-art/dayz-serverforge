@@ -190,7 +190,7 @@ async def welcome_panel(i: discord.Interaction):
     if not banner.is_file():
         return await i.followup.send('Welcome banner missing. Upload welcome_banner.jpg beside ticket_bot.py.', ephemeral=True)
     view = discord.ui.View(timeout=None)
-    view.add_item(discord.ui.Button(label='Visit ServerForge', emoji='🌐', url='https://dayz-serverforge.onrender.com'))
+    view.add_item(discord.ui.Button(label='Visit ServerForge', emoji='🌐', url='https://dayz-serverforge.onrender.com/welcome'))
     await i.channel.send(file=discord.File(str(banner), filename='welcome_banner.jpg'), view=view)
     await i.followup.send('Welcome panel posted.', ephemeral=True)
 
