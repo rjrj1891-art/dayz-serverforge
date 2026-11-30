@@ -57,9 +57,32 @@ class Controls(discord.ui.View):
         async with lock:
             owner,state,claimed=record(i.channel)
             if state=='closed': return await reply(i,'Already closed.')
-            log=i.guild.get_channel(int(config(i.guild_id)["log"] or 0))
-            if not isinstance(log,discord.TextChannel) or log.permissions_for(i.guild.default_role).view_channel or any(log.permissions_for(r).view_channel for r in i.guild.roles if not r.is_default() and not r.managed and not r.permissions.administrator and str(r.id)!=config(i.guild_id)['staff']): return await reply(i,'Log channel missing; ticket not closed.')
-            await log.send(f'Ticket {i.channel.id} closed by {i.user} (owner {owner}).',file=await transcript(i.channel))
+            cfg=config(i.guild_id)
+            log_id=int(cfg['log'] or 0)
+            if not log_id: return await reply(i,'No transcript channel saved. Select a private log channel in the dashboard and save.')
+            try:
+                log=await i.guild.fetch_channel(log_id)
+            except discord.NotFound:
+                return await reply(i,'Saved transcript channel no longer exists. Select it again in the dashboard.')
+            except discord.Forbidden:
+                return await reply(i,'Bot cannot access the transcript channel. Grant View Channel permission.')
+            except discord.HTTPException:
+                return await reply(i,'Discord channel lookup failed. Try again.')
+            if not isinstance(log,discord.TextChannel): return await reply(i,'Transcript destination must be a text channel.')
+            if log.permissions_for(i.guild.default_role).view_channel:
+                return await reply(i,'Transcript channel is not private: deny View Channel for @everyone.')
+            exposed=[r.name for r in i.guild.roles if not r.is_default() and not r.permissions.administrator and str(r.id)!=cfg['staff'] and not (r.is_bot_managed() and r.tags.bot_id==bot.user.id) and log.permissions_for(r).view_channel]
+            if exposed: return await reply(i,'Transcript channel is not private. Remove View Channel access for: '+', '.join(exposed)[:1400])
+            for target, overwrite in log.overwrites.items():
+                if isinstance(target,discord.Member) and target.id!=bot.user.id and not target.guild_permissions.administrator and not any(str(r.id)==cfg['staff'] for r in target.roles) and overwrite.view_channel is True:
+                    return await reply(i,'Transcript channel has an unauthorized individual member override. Remove it before closing.')
+            perms=log.permissions_for(i.guild.me)
+            if not (perms.view_channel and perms.send_messages and perms.attach_files):
+                return await reply(i,'Bot needs View Channel, Send Messages and Attach Files in the transcript channel.')
+            try:
+                await log.send(f'Ticket {i.channel.id} closed by {i.user} (owner {owner}).',file=await transcript(i.channel))
+            except discord.HTTPException:
+                return await reply(i,'Transcript archive failed. Ticket remains open; check bot permissions and Discord logs.')
             for target in list(i.channel.overwrites):
                 if isinstance(target,discord.Member) and target.id!=bot.user.id:
                     await i.channel.set_permissions(target,overwrite=None)
