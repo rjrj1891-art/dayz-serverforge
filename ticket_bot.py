@@ -124,12 +124,26 @@ class Panel(discord.ui.View):
             await c.send(f'{role.mention} | {i.user.mention}',embed=discord.Embed(title='ServerForge Support',description=f'Category: {select.values[0]}\nDescribe your issue. Never share passwords or tokens.',color=0x9254ed),view=Controls(),allowed_mentions=discord.AllowedMentions(roles=[role],users=[i.user]))
             await reply(i,f'Ticket created: {c.mention}')
 
+class OpenTicket(discord.ui.View):
+    def __init__(self): super().__init__(timeout=None)
+
+    @discord.ui.button(label='Open Ticket', emoji='🎫', style=discord.ButtonStyle.primary, custom_id='sf:open-button')
+    async def open_ticket(self,i,b):
+        if not i.guild_id or str(i.channel_id)!=config(i.guild_id)['panel']:
+            return await i.response.send_message('Wrong server or panel.',ephemeral=True)
+        categories=config(i.guild_id)['categories']
+        if not categories or len(categories)>25:
+            return await i.response.send_message('Support categories are not configured.',ephemeral=True)
+        view=Panel(categories)
+        view.timeout=180
+        await i.response.send_message('Choose your support category to open a private ticket.',view=view,ephemeral=True)
+
 @bot.tree.command(name='ticket-panel',description='Post the support panel',)
 @app_commands.default_permissions(administrator=True)
 async def panel(i:discord.Interaction):
     if not i.guild or not i.user.guild_permissions.administrator or str(i.channel_id)!=config(i.guild_id)["panel"]: return await i.response.send_message('Administrator only, in configured panel channel.',ephemeral=True)
     v=config(i.guild_id)
-    await i.channel.send(embed=discord.Embed(title=v['title'],description=v['message'],color=int(v['color'][1:],16)).set_footer(text='Powered by DayZ ServerForge'),view=Panel(v['categories']))
+    await i.channel.send(embed=discord.Embed(title=v['title'],description=v['message'],color=int(v['color'][1:],16)).set_footer(text='Powered by DayZ ServerForge'),view=OpenTicket())
     await i.response.send_message('Panel posted.',ephemeral=True)
 
 @bot.tree.command(name='ticket-member',description='Add or remove a ticket participant',)
@@ -143,7 +157,7 @@ async def participant(i:discord.Interaction,member:discord.Member,add:bool):
 
 @bot.event
 async def setup_hook():
-    bot.add_view(Panel()); bot.add_view(Controls()); await bot.tree.sync()
+    bot.add_view(Panel()); bot.add_view(OpenTicket()); bot.add_view(Controls()); await bot.tree.sync()
 # setup_hook is a method, not a dispatched event
 bot.setup_hook=setup_hook
 
