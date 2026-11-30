@@ -60,7 +60,7 @@ def api(action):
                 SESSIONS[sid]={'owner':request.authorization.username,'token':t,'ids':{x['id'] for x in services},'services':services,'expires':now+TTL}
             r=jsonify(services=services); r.set_cookie('sf_session',sid,secure=True,httponly=True,samesite='Strict',max_age=TTL); return r
         if action=='session':
-            if not session: return error('Session expired; reconnect.',401)
+            if not session: return jsonify(services=[], selected='')
             return jsonify(services=session['services'], selected=session.get('selected',''))
         if action=='files':
             if not session: return error('Session expired; reconnect.',401)
