@@ -82,13 +82,20 @@ def install(app,origin):
             b=os.environ['DISCORD_BOT_TOKEN']; roles=api('/guilds/'+g+'/roles',b,True); channels=api('/guilds/'+g+'/channels',b,True)
             role_ids={x['id'] for x in roles if x['id']!=g and not x.get('managed')}; text_ids={x['id'] for x in channels if x['type']==0}; cat_ids={x['id'] for x in channels if x['type']==4}
             if request.method=='POST':
-                if request.headers.get('Origin')!=origin or not request.is_json:return '',403
+                if request.headers.get('Origin')!=origin or not request.is_json:return jsonify(error='Request origin or content type rejected. Check PUBLIC_ORIGIN.'),403
                 v=request.get_json(); import re
                 if not isinstance(v,dict) or not all(isinstance(v.get(k),str) for k in ('title','message','color','staff','category','log','panel')):return jsonify(error='Invalid settings'),400
-                if not (1<=len(v['title'])<=256 and 1<=len(v['message'])<=4000 and re.fullmatch(r'#[0-9a-fA-F]{6}',v['color']) and v['staff'] in role_ids and v['category'] in cat_ids and v['log'] in text_ids and v['panel'] in text_ids and v['log']!=v['panel']):return jsonify(error='Invalid fields or channel selections'),400
+                checks=[(1<=len(v['title'])<=256,'Enter a title'),(1<=len(v['message'])<=4000,'Enter a welcome message'),(re.fullmatch(r'#[0-9a-fA-F]{6}',v['color']),'Choose a valid color'),(v['staff'] in role_ids,'Select a support role'),(v['category'] in cat_ids,'Select a ticket category'),(v['log'] in text_ids,'Select a private transcript channel'),(v['panel'] in text_ids,'Select a public panel channel'),(v['log']!=v['panel'],'Transcript and panel channels must differ')]
+                for valid,message in checks:
+                    if not valid:return jsonify(error=message),400
                 cats=v.get('categories');
                 if not isinstance(cats,list) or not 1<=len(cats)<=25 or not all(isinstance(x,str) and 1<=len(x)<=100 for x in cats) or len(set(cats))!=len(cats):return jsonify(error='Use 1–25 unique categories'),400
-                save(g,{k:v[k] for k in DEFAULT})
+                try:
+                    save(g,{k:v[k] for k in DEFAULT})
+                    if config(g)!={k:v[k] for k in DEFAULT}:raise RuntimeError('Readback mismatch')
+                except Exception:
+                    app.logger.exception('Ticket settings storage failed')
+                    return jsonify(error='Settings storage failed. Check Render logs.'),500
             counts={'open':0,'closed':0,'claimed':0}
             for ch in channels:
                 p=(ch.get('topic') or '').split(':')
