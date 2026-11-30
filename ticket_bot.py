@@ -179,6 +179,21 @@ async def participant(i:discord.Interaction,member:discord.Member,add:bool):
         await i.channel.set_permissions(member,overwrite=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True) if add else None)
         await reply(i,'Participant updated.')
 
+@bot.tree.command(name='welcome-panel', description='Post the ServerForge welcome panel in this channel')
+@app_commands.default_permissions(administrator=True)
+async def welcome_panel(i: discord.Interaction):
+    if not i.guild or not i.user.guild_permissions.administrator:
+        return await i.response.send_message('Administrator only.', ephemeral=True)
+    await i.response.defer(ephemeral=True)
+    intro = discord.Embed(title='⚒️ DAYZ SERVERFORGE', description='**BUILD • MANAGE • SURVIVE**\n\n⚡ **WELCOME, SURVIVOR!**\nWelcome to the home of DayZ server owners, developers and survivors.', color=0xA855F7)
+    tools = discord.Embed(title='🛠️ SERVERFORGE TOOLS', description='💀 Killfeed\n🛒 Shop System\n⏰ Scheduler\n🗺️ Zone Management\n⚔️ Loadout Generator\n📂 XML Tools\n🪧 Signboard Generator\n📱 QR Code Generator\n🎫 Ticket Bot', color=0x8EDAFF)
+    start = discord.Embed(title='🚀 BEGIN YOUR JOURNEY', description='📜 Read the server rules\n🌐 Explore our website\n🎫 Open a support ticket\n💬 Join the community\n\n**Built for server owners, by a server owner.**', color=0xB5FF36)
+    start.set_footer(text='Powered by DayZ ServerForge')
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label='Visit ServerForge', emoji='🌐', url='https://dayz-serverforge.onrender.com'))
+    await i.channel.send(embeds=[intro, tools, start], view=view)
+    await i.followup.send('Welcome panel posted.', ephemeral=True)
+
 @bot.event
 async def setup_hook():
     bot.add_view(Panel()); bot.add_view(OpenTicket()); bot.add_view(Controls()); await bot.tree.sync()
