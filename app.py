@@ -97,6 +97,4 @@ def management_js(): return send_file(Path(__file__).with_name('management.js'),
 
 import ticket_web
 ticket_web.install(app, ORIGIN)
-if os.getenv("DISCORD_BOT_TOKEN"):
-    import ticket_bot
-    threading.Thread(target=ticket_bot.run, daemon=True).start()
+# Ticket bot lifecycle is managed separately by gunicorn.conf.py.
