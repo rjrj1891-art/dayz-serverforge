@@ -108,6 +108,7 @@ class Controls(discord.ui.View):
 class Panel(discord.ui.View):
     def __init__(self, categories=None):
         super().__init__(timeout=None)
+        self.private_picker = categories is not None
         if categories: self.open.options=[discord.SelectOption(label=x) for x in categories]
     @discord.ui.select(placeholder='Select a support category',custom_id='sf:open',options=[discord.SelectOption(label=x) for x in CATEGORIES])
     async def open(self,i,select):
@@ -122,7 +123,23 @@ class Panel(discord.ui.View):
             access=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,attach_files=True)
             c=await i.guild.create_text_channel(f'ticket-{i.id}',category=cat,topic=topic(i.user.id,'open'),overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),role:access,i.user:access,i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True,manage_roles=True,attach_files=True)})
             await c.send(f'{role.mention} | {i.user.mention}',embed=discord.Embed(title='ServerForge Support',description=f'Category: {select.values[0]}\nDescribe your issue. Never share passwords or tokens.',color=0x9254ed),view=Controls(),allowed_mentions=discord.AllowedMentions(roles=[role],users=[i.user]))
-            await reply(i,f'Ticket created: {c.mention}')
+            if self.private_picker:
+                self.stop()
+                try:
+                    await i.message.delete()
+                except discord.HTTPException:
+                    try:
+                        await i.message.edit(content='Category selected.', view=None)
+                    except discord.HTTPException:
+                        logging.warning('Could not remove private ticket picker')
+            confirmation = await i.followup.send(f'Ticket created: {c.mention}', ephemeral=True, wait=True)
+        await asyncio.sleep(5)
+        try:
+            await confirmation.delete()
+        except discord.NotFound:
+            pass
+        except discord.HTTPException:
+            logging.warning('Could not remove private ticket confirmation')
 
 class OpenTicket(discord.ui.View):
     def __init__(self): super().__init__(timeout=None)
