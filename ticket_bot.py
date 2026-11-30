@@ -112,34 +112,41 @@ class Panel(discord.ui.View):
         if categories: self.open.options=[discord.SelectOption(label=x) for x in categories]
     @discord.ui.select(placeholder='Select a support category',custom_id='sf:open',options=[discord.SelectOption(label=x) for x in CATEGORIES])
     async def open(self,i,select):
-        await i.response.defer(ephemeral=True)
-        if not i.guild_id or str(i.channel_id)!=config(i.guild_id)["panel"]: return await reply(i,'Wrong server or panel.')
-        if select.values[0] not in config(i.guild_id)["categories"]: return await reply(i,"Panel outdated; ask staff to repost.")
+        private = bool(i.message and i.message.flags.ephemeral)
+        await i.response.defer(ephemeral=True, thinking=not private)
+        async def finish(message):
+            if private:
+                self.stop() if self.private_picker else None
+                await i.edit_original_response(content=message, view=None)
+            else:
+                await i.edit_original_response(content=message)
+            await asyncio.sleep(5)
+            try:
+                await i.delete_original_response()
+            except discord.HTTPException:
+                logging.warning('Could not remove ticket response')
+        if not i.guild_id or str(i.channel_id)!=config(i.guild_id)["panel"]: return await finish('Wrong server or panel.')
+        if select.values[0] not in config(i.guild_id)["categories"]: return await finish('Panel outdated; ask staff to repost.')
         async with lock:
-            for c in i.guild.text_channels:
-                if record(c) and record(c)[:2]==(i.user.id,'open'): return await reply(i,f'Existing ticket: {c.mention}')
-            cat=i.guild.get_channel(int(config(i.guild_id)["category"] or 0)); role=i.guild.get_role(int(config(i.guild_id)["staff"] or 0))
-            if not isinstance(cat,discord.CategoryChannel) or not role or role.is_default(): return await reply(i,'Ticket configuration missing.')
-            access=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,attach_files=True)
-            c=await i.guild.create_text_channel(f'ticket-{i.id}',category=cat,topic=topic(i.user.id,'open'),overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),role:access,i.user:access,i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True,manage_roles=True,attach_files=True)})
-            await c.send(f'{role.mention} | {i.user.mention}',embed=discord.Embed(title='ServerForge Support',description=f'Category: {select.values[0]}\nDescribe your issue. Never share passwords or tokens.',color=0x9254ed),view=Controls(),allowed_mentions=discord.AllowedMentions(roles=[role],users=[i.user]))
-            if self.private_picker:
-                self.stop()
-                try:
-                    await i.message.delete()
-                except discord.HTTPException:
-                    try:
-                        await i.message.edit(content='Category selected.', view=None)
-                    except discord.HTTPException:
-                        logging.warning('Could not remove private ticket picker')
-            confirmation = await i.followup.send(f'Ticket created: {c.mention}', ephemeral=True, wait=True)
-        await asyncio.sleep(5)
-        try:
-            await confirmation.delete()
-        except discord.NotFound:
-            pass
-        except discord.HTTPException:
-            logging.warning('Could not remove private ticket confirmation')
+            cfg=config(i.guild_id)
+            try:
+                channels=await i.guild.fetch_channels()
+            except discord.HTTPException:
+                return await finish('Could not verify existing tickets. Try again.')
+            existing=next((c for c in channels if record(c) and record(c)[:2]==(i.user.id,'open')),None)
+            if existing:
+                if existing.permissions_for(i.user).view_channel:
+                    message=f'Existing ticket: {existing.mention}'
+                else:
+                    message='You already have an open ticket, but cannot view it. Ask support staff to restore access.'
+            else:
+                cat=i.guild.get_channel(int(cfg["category"] or 0)); role=i.guild.get_role(int(cfg["staff"] or 0))
+                if not isinstance(cat,discord.CategoryChannel) or not role or role.is_default(): return await finish('Ticket configuration missing.')
+                access=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,attach_files=True)
+                c=await i.guild.create_text_channel(f'ticket-{i.id}',category=cat,topic=topic(i.user.id,'open'),overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),role:access,i.user:access,i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True,manage_roles=True,attach_files=True)})
+                await c.send(f'{role.mention} | {i.user.mention}',embed=discord.Embed(title='ServerForge Support',description=f'Category: {select.values[0]}\nDescribe your issue. Never share passwords or tokens.',color=0x9254ed),view=Controls(),allowed_mentions=discord.AllowedMentions(roles=[role],users=[i.user]))
+                message=f'Ticket created: {c.mention}'
+        await finish(message)
 
 class OpenTicket(discord.ui.View):
     def __init__(self): super().__init__(timeout=None)
