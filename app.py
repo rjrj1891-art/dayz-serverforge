@@ -18,7 +18,7 @@ def error(msg,status): return jsonify(error=msg),status
 PRIVATE_KEYS={name:os.environ.get(var,'') for name,var in [('owner','OWNER_KEY'),('dev1','DEV1_KEY'),('dev2','DEV2_KEY')]}
 @app.before_request
 def private_access():
-    if request.path=='/health' or request.path=='/tickets' or request.path.startswith('/tickets/'): return None
+    if request.path=='/welcome' or request.path=='/health' or request.path=='/tickets' or request.path.startswith('/tickets/'): return None
     auth=request.authorization
     if auth and auth.type=='basic':
         auth.username=(auth.username or '').lower()
@@ -98,3 +98,13 @@ def management_js(): return send_file(Path(__file__).with_name('management.js'),
 import ticket_web
 ticket_web.install(app, ORIGIN)
 # Ticket bot lifecycle is managed separately by gunicorn.conf.py.
+
+@app.get("/welcome")
+def welcome_page():
+    return send_file(Path(__file__).with_name("welcome.html"))
+
+import nitrado_files
+app.config['MAX_CONTENT_LENGTH']=11_000_000
+nitrado_files.install(app, ORIGIN, SESSIONS, LOCK, upstream, opener)
+@app.get('/nitrado-files.js')
+def nitrado_files_js(): return send_file(Path(__file__).with_name('nitrado-files.js'),mimetype='application/javascript')

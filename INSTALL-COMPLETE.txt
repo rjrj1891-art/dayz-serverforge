@@ -1,0 +1,1 @@
+Back up your GitHub repository. Upload these files preserving paths, then deploy on Render. Keep existing environment variables. Nitrado live transfers are unverified; test on a stopped server with independent backups. This package combines existing updates, not the proposed specialized editors.
