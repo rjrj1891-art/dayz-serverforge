@@ -106,5 +106,8 @@ def welcome_page():
 import nitrado_files
 app.config['MAX_CONTENT_LENGTH']=11_000_000
 nitrado_files.install(app, ORIGIN, SESSIONS, LOCK, upstream, opener)
+@app.get('/config-editors.js')
+def config_editors_js(): return send_file(Path(__file__).with_name('config-editors.js'),mimetype='application/javascript')
+
 @app.get('/nitrado-files.js')
 def nitrado_files_js(): return send_file(Path(__file__).with_name('nitrado-files.js'),mimetype='application/javascript')
